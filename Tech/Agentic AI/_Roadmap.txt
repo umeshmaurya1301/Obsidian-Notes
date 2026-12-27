@@ -1,0 +1,70 @@
+Agentic AI / MCP / RAG Learning Roadmap
+Nov 7, 2026
+How This Roadmap Works
+The plan sequences Agentic AI, RAG and MCP topics into 7 phases over about 16 weeks (Nov 7, 2026 to mid-March 2027), with a lighter pace built into early/mid-December to cover the move to Target Corporation starting 12/10. Each phase below lists topics, concrete resources, a hands-on project, and a time estimate — build something every phase; reading alone won't stick.
+Phase 0 — LLM Fundamentals (Nov 7–21, ~2 weeks)
+Prerequisite phase: everything after this assumes you're comfortable with these mechanics.
+• Prompt engineering: zero/few-shot, chain-of-thought, system vs. user prompts
+• Tokens, context windows, embeddings (what they are, cosine similarity)
+• Fine-tuning vs. prompting vs. RAG — when each is the right tool
+• Structured output / JSON mode, and why models get it wrong
+Resources: Anthropic's prompt engineering docs, OpenAI's "Prompt Engineering Guide", DeepLearning.AI's short courses (free) on prompting and embeddings.
+Project: none required — this phase is reading + small scripted experiments (e.g. compare 3 prompting styles on the same task and log the differences).
+Time estimate: 8–10 hours spread across 2 weeks, done around onboarding tasks.
+Phase 1 — Tool Calling & Your First Agent (Nov 21–Dec 5, ~2 weeks)
+• Function/tool calling mechanics (Anthropic tool use, OpenAI function calling)
+• Structured output schemas for tool arguments
+• The agent loop itself: plan → act → observe → reflect, written out by hand before using any framework
+Resources: Anthropic's tool-use documentation and cookbook examples; OpenAI's function-calling guide.
+Project: build a single-tool agent with no framework — raw SDK calls only. A weather-lookup or a "check build status" bot that calls one real API is enough. The goal is to feel the loop (model decides to call a tool → you execute it → feed the result back) without a framework hiding it.
+Time estimate: 10–12 hours over 2 weeks.
+Phase 2 — RAG (Dec 5–26, ~3 weeks)
+Your start at Target (Dec 10) falls inside this phase — treat week 1 as lighter (reading/setup only) and push the hands-on build into the back half once you're settled.
+• Chunking strategies: fixed-size, recursive, semantic
+• Embedding models and vector stores — build one pipeline with pgvector (plays to your Postgres experience) rather than jumping straight to a managed vector DB
+• Hybrid search (keyword + vector) and re-ranking (cross-encoders, Cohere rerank)
+• Evaluation: retrieval precision/recall, answer relevance, the RAGAS framework
+• Advanced variants to know conceptually: GraphRAG, agentic RAG (query rewriting, self-correction), multi-hop RAG
+Resources: LlamaIndex and LangChain RAG tutorials, the pgvector GitHub docs, the RAGAS documentation for evaluation.
+Project: a RAG pipeline over a real document set (e.g. your own resume + past project docs, or public API documentation) using Postgres + pgvector. Measure retrieval quality before touching generation quality — this is the discipline interviewers look for.
+Time estimate: 12–15 hours, but spread generously given the job transition.
+Phase 3 — Agent Loops & Frameworks (Dec 26–Jan 16, ~3 weeks)
+• ReAct pattern (reason + act interleaved) and Plan-and-Execute
+• Multi-agent patterns: supervisor/worker, debate, sequential handoff
+• Memory systems: short-term (scratchpad), long-term (vector memory), episodic
+• Framework tour: LangGraph (graph-based state machines for agents), CrewAI (role-based multi-agent), AutoGen, LlamaIndex Agents, Semantic Kernel — you don't need all of them, pick one (LangGraph is the strongest match for someone from a systems/state-machine background) and go deep
+Resources: LangGraph's official tutorials (the "agentic RAG" and "multi-agent" examples specifically), the original ReAct paper (Yao et al.), CrewAI's docs for contrast.
+Project: rebuild your Phase 1 single-tool agent as a proper ReAct loop in LangGraph, then extend it to 2–3 tools with conditional routing (e.g. a support-ticket triager that looks up account info, checks a knowledge base, and decides whether to escalate).
+Time estimate: 15–18 hours over 3 weeks.
+Phase 4 — MCP Deep Dive (Jan 16–Feb 6, ~3 weeks)
+• What MCP is and why it exists: a standard for connecting LLMs to tools/data instead of one-off integrations per app
+• Core primitives: Tools (callable functions), Resources (readable data), Prompts (reusable templates)
+• Architecture: MCP servers (expose capabilities) vs. MCP clients (the host app); transport layers (stdio for local, SSE/HTTP for remote)
+• Protocol mechanics: JSON-RPC message schemas, server lifecycle (initialize/list/call), sampling and elicitation
+• Auth in MCP (OAuth flows for remote servers)
+Resources: the official MCP specification and docs (modelcontextprotocol.io), the MCP SDK (TypeScript or Python) quickstart for building a server, Anthropic's MCP announcement and example servers on GitHub.
+Project: build a custom MCP server from your own backend domain — e.g. a server that exposes "check UPI transaction status" or "look up a mock merchant settlement" as a tool, backed by a small FastAPI/Spring service. Connect it to Claude Desktop or a client you write yourself and verify tool discovery + invocation end-to-end.
+Time estimate: 15–18 hours over 3 weeks — this is the one framework-adjacent skill most interviewers won't have hands-on experience with yet, so it's worth the depth.
+Phase 5 — Orchestration & Production Concerns (Feb 6–20, ~2 weeks)
+• Observability/tracing for agent runs (LangSmith, Langfuse, or SigNoz — you already use SigNoz, so wiring agent traces into it is a natural extension)
+• Guardrails & evaluation: hallucination checks, structured-output validation, golden-dataset regression tests for prompts
+• Security for agents: prompt-injection defense, tool-call sandboxing, permission scoping (critical once an agent can execute code or call real APIs)
+• Cost/latency optimization: semantic caching, prompt caching, token budgeting per agent run
+• Workflow orchestration: static DAGs vs. dynamic agent graphs — when each fits
+Resources: Langfuse's open-source docs (good even if you end up using SigNoz), OWASP's LLM Top 10 for the security angle, Anthropic's prompt-caching documentation.
+Project: add tracing + a basic eval harness to your Phase 3/4 agent — log every tool call and model decision, then write 5–10 golden test cases that assert the agent takes the right action, not just produces plausible text.
+Time estimate: 10–12 hours over 2 weeks.
+Phase 6 — Capstone (Feb 20–Mar 13, ~3 weeks)
+Tie every phase together into one project that doubles as an interview talking point.
+Suggested capstone: a multi-agent payments-support assistant over a mock UPI/payment-orchestration dataset (reuses domain knowledge from your UPI switch and payment-orchestrator work):
+• An MCP server exposing tools like "look up transaction", "check settlement status", "fetch dispute history"
+• A RAG layer over mock policy/runbook documents (e.g. chargeback rules) using your Phase 2 pgvector pipeline
+• A LangGraph agent that routes between a retrieval step and the MCP tools, with a supervisor pattern if you add a second specialized agent (e.g. one for fraud-flag lookups)
+• Tracing + guardrails from Phase 5 wired in from the start, not bolted on after
+Time estimate: 20–25 hours over 3 weeks — budget extra time here since it's an integration exercise, not new material.
+Interview Framing
+For backend/SDE interviews, frame this as systems experience, not "I used an LLM API":
+• The agent loop is a state machine — describe it that way, since that's what interviewers are actually evaluating
+• RAG evaluation (precision/recall on retrieval) is a measurement problem, similar framing to how you'd discuss latency/throughput metrics on the UPI switch
+• MCP is infrastructure design — "decoupling tool providers from tool consumers" is a sentence a backend interviewer will immediately map onto service-oriented architecture they already know
+• Expect questions like: "how would you handle a tool call that times out mid-agent-loop?", "how do you prevent an agent from looping forever?", "how would you version an MCP server's tool schema without breaking existing clients?" — these map directly onto resilience and API-versioning concepts you already have from the UPI/payment-orchestrator work

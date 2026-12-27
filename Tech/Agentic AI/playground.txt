@@ -1,0 +1,92 @@
+Here's the detailed breakdown for Phase 0 (LLM Fundamentals):
+
+**1. Prompt Engineering**
+- Zero-shot vs. few-shot prompting (when examples help vs. hurt)
+- Chain-of-thought (CoT) prompting — explicit "think step by step" reasoning
+- System prompts vs. user prompts — what belongs in each, and why system prompts persist behavior across a conversation
+- Prompt templates and variables (how production systems parameterize prompts)
+- Negative examples / counter-examples — showing what *not* to do
+- Role-playing / persona prompting
+- Self-consistency and self-critique prompting (ask the model to check its own work)
+
+**2. Tokens, Context Windows & Embeddings**
+- Tokenization basics (subword tokenization — BPE, how "tokens" differ from words)
+- Context window limits and what happens near the limit (truncation, degraded recall — "lost in the middle" effect)
+- Embeddings: what a vector representation of text actually captures (semantic similarity, not exact match)
+- Cosine similarity vs. Euclidean distance for comparing embeddings
+- Embedding models: differences between general-purpose (OpenAI text-embedding-3, Cohere embed) and domain-specific ones
+
+**3. Fine-tuning vs. Prompting vs. RAG**
+- When fine-tuning actually helps (narrow, repetitive tasks; style/format adaptation) vs. when it's the wrong tool (knowledge that changes often)
+- When RAG beats fine-tuning (frequently-updated knowledge, need for citations/traceability)
+- Cost and maintenance trade-offs of each approach
+- LoRA / parameter-efficient fine-tuning (concept level — you don't need to implement this yet)
+
+**4. Structured Output**
+- JSON mode / forced schema output (how models are constrained to valid JSON)
+- Function-calling schemas as a special case of structured output
+- Why models still get structured output wrong (schema drift, hallucinated fields) and basic mitigation (validation + retry loops)
+
+**5. Model Behavior Basics (often skipped, worth knowing)**
+- Temperature, top-p, top-k sampling — how they affect determinism/creativity
+- Hallucination — why it happens mechanistically (next-token prediction has no "I don't know" built in) and why grounding (RAG, tool use) mitigates it
+- Context poisoning — how irrelevant or contradictory info in the prompt degrades output quality
+
+**Suggested check before moving to Phase 1:** you should be able to explain, without looking it up, why RAG reduces hallucination but doesn't eliminate it, and why a longer context window isn't a substitute for good retrieval.
+
+Want me to fold this expanded list into the Phase 0 section of the roadmap doc?
+
+
+
+
+Zero-shot and few-shot prompting differ in whether you show the model examples of the task before asking it to do the task.
+
+**Zero-shot prompting** — you just describe the task and ask the model to do it, with no examples. For instance: "Classify this review as positive or negative: 'The food was cold.'" The model relies entirely on what it learned during training to infer what you want.
+
+- Works well when the task is common, well-defined, and the model has likely seen many similar instructions before (sentiment classification, summarization, translation)
+- Fails more often when the task is unusual, has a specific output format you need exactly, or involves domain-specific conventions the model wouldn't guess on its own
+
+**Few-shot prompting** — you include a handful of example input/output pairs before the actual task, so the model can pattern-match the format and reasoning style you want. For instance:
+
+```
+Review: "Amazing service!" → Positive
+Review: "Terrible wait times." → Negative
+Review: "The food was cold." → ?
+```
+
+- Works well when you need a specific output format (exact JSON shape, a particular labeling scheme), when the task is ambiguous without examples, or when you want to steer the model's reasoning style, not just its answer
+- Costs more context (each example eats tokens) and can backfire if your examples are inconsistent or unintentionally narrow the model's interpretation (e.g., all your examples happen to be about restaurants, so it over-indexes on restaurant language)
+
+**The practical rule of thumb:** start zero-shot. Add few-shot examples only when zero-shot output drifts from what you actually need — wrong format, wrong tone, inconsistent edge-case handling. Two or three well-chosen examples usually beats ten mediocre ones; more examples isn't automatically better once the model has "gotten" the pattern.
+
+One subtlety worth knowing for interviews: few-shot doesn't teach the model anything new — it's not learning in the way fine-tuning does. It's narrowing down which of the many plausible interpretations of your instruction the model should pick, using the examples as disambiguation.
+
+
+
+Chain-of-thought (CoT) prompting gets a model to show intermediate reasoning steps before producing a final answer, instead of jumping straight to a conclusion.
+
+**The basic mechanism:** instead of asking "What's 17% of 240, minus 12?" and taking whatever comes out, you prompt with something like "Let's think step by step" or "Show your reasoning before answering." The model then generates something like:
+
+```
+17% of 240 = 0.17 × 240 = 40.8
+40.8 - 12 = 28.8
+Answer: 28.8
+```
+
+**Why it works (at a mechanistic level):** an LLM generates one token at a time, and each token it produces becomes part of the context for the next. If the model is forced to "commit" to a sequence of smaller correct steps, each subsequent step is conditioned on those being correct — effectively giving the model more computation and more of its own prior output to reason from before it has to commit to a final answer. Jumping straight to an answer on a multi-step problem means the model has to get the whole chain of logic right internally, in one shot, without "showing its work" to itself.
+
+**Where it helps most:**
+- Arithmetic, logic puzzles, multi-step word problems
+- Tasks with multiple constraints that need to be checked (e.g., "does this code have a bug?" benefits from reasoning through execution step by step)
+- Anything where an intermediate wrong turn is easy to catch if written out, but easy to make silently
+
+**Where it doesn't help much (or hurts):**
+- Simple factual lookups or classification — CoT just adds latency and token cost with no accuracy gain
+- Tasks where the model's "reasoning" is actually post-hoc rationalization rather than genuine step-by-step derivation (a known failure mode — the model writes plausible-sounding steps that don't actually drive the final answer)
+
+**Variants worth knowing:**
+- **Zero-shot CoT** — just appending "let's think step by step" with no examples
+- **Few-shot CoT** — providing example problems *with* their worked-through reasoning, not just final answers, so the model mimics both the reasoning style and the format
+- **Self-consistency** — generate several CoT reasoning paths for the same problem and take the majority-vote answer, which catches cases where one chain went off the rails
+
+One thing to be careful about in practice: CoT output is not a reliable window into what the model "actually" computed internally — it's generated text, same as any other output. It improves correctness empirically in many tasks, but treating the written reasoning as a transparent trace of the model's internal process is a common misconception worth being able to push back on in an interview.
